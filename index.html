@@ -221,6 +221,14 @@ const R={
  mcg:{a:'Stuart McGill',u:'University of Waterloo',j:'Low Back Disorders',d:'El "Big 3" (curl-up, plancha lateral y bird dog) estabiliza la columna con poca carga sobre ella.',app:'Core repartido a lo largo de la semana.'},
  bel:{a:'Bell et al., 2023',u:'',j:'Sports Medicine – Open (consenso Delphi)',d:'Las descargas se usan para manejar la fatiga acumulada; la evidencia experimental aún es limitada.',app:'Si tu fatiga se mantiene en 9–10, la app sugiere una semana de descarga.'},
  hel:{a:'Helms et al., 2014',u:'AUT',j:'J Int Soc Sports Nutr',d:'Para atletas naturales en déficit: perder del 0,5 al 1 % del peso por semana y tomar 2,3–3,1 g de proteína por kg de masa magra.',app:'Objetivos de la sección Nutrición.'},
+ hal:{a:'Halperin et al., 2022',u:'Universidad de Tel Aviv',j:'Sports Medicine (metaanálisis)',d:'Las personas estiman sus repeticiones en reserva con un error de alrededor de 1 repetición; la precisión mejora cerca del fallo y empeora en series largas.',app:'Las series calificadas más cerca del fallo pesan más en la estimación, y las de 1–4 se toman como "6 o más en reserva".'},
+ rob:{a:'Robinson et al., 2024',u:'Florida Atlantic University',j:'Sports Medicine (metarregresión)',d:'La hipertrofia aumenta a medida que las series se acercan al fallo; la fuerza depende poco de ello.',app:'Objetivo de 2 en reserva en ejercicios principales y 1 en accesorios.'},
+ acsm:{a:'ACSM, 2009 (Ratamess et al.)',u:'American College of Sports Medicine',j:'Med Sci Sports Exerc (posicionamiento)',d:'Progresión recomendada: aumentos del 2 al 10 % de la carga cuando se superan las repeticiones objetivo.',app:'Subidas de como máximo +2 repeticiones o un 10 % por sesión, y de 2,5 kg de peso extra.'},
+ nsca:{a:'NSCA · Baechle y Earle',u:'National Strength and Conditioning Association',j:'Essentials of Strength Training and Conditioning',d:'Regla "2 por 2": subir la carga cuando se superan en 2 o más repeticiones las objetivo en dos sesiones seguidas.',app:'Solo subes peso o variante si superas el tope del rango dos sesiones seguidas.'},
+ epl:{a:'Epley, 1985 · LeSuer et al., 1997',u:'Universidad de Nebraska',j:'J Strength Cond Res',d:'La ecuación de Epley predice la relación entre carga y repeticiones máximas con buena precisión hasta unas 10 repeticiones.',app:'Calcula cuántas repeticiones harás al añadir o quitar peso.'},
+ ebb:{a:'Ebben et al., 2011',u:'Marquette University',j:'J Strength Cond Res',d:'Una flexión normal mueve cerca del 64 % del peso corporal; con pies elevados, alrededor del 70–74 %.',app:'Fracción del peso corporal que usa la app para cada ejercicio (en el resto es aproximada).'},
+ wil:{a:'Willardson, 2006',u:'Eastern Illinois University',j:'J Strength Cond Res (revisión)',d:'Con descansos cortos las repeticiones caen más entre series; con 3 minutos se mantienen mejor.',app:'Caída esperada por serie: 6 % con 2,5–3 min, 10 % con 1,5–2 min y 15 % con 1 min.'},
+ baz:{a:'Baz-Valle et al., 2022',u:'Universidad de León',j:'J Hum Kinet (revisión sistemática)',d:'Entre 12 y 20 series semanales por músculo parece una zona óptima; más allá no está claro que haya beneficio adicional.',app:'No añade series si el músculo ya llega a 20 por semana.'},
  mrt:{a:'Morton et al., 2018',u:'McMaster University',j:'Br J Sports Med (metaanálisis)',d:'El beneficio de la proteína sobre la masa muscular llega hasta unos 1,6 g por kg al día.',app:'Mínimo diario de proteína.'}
 };
 const L={
@@ -313,42 +321,84 @@ function put(id,obj){saveLocal();if(!db)return;q=q.then(()=>db.doc(col+'/'+id).s
 function saveDraft(){try{localStorage.setItem(LS+'.draft',JSON.stringify({day:today(),draft}))}catch(e){}}
 function setSync(t){$('#sync').textContent=t}
 
-// Evaluación final del ejercicio a partir de todas las series
-function decide(ex,s,log){
- const [lo,hi]=ex.r,fs=log.fats||[log.fat],f=Math.round(fs.reduce((a,b)=>a+b,0)/fs.length),d=log.sets,inc=ex.u=='s'?5:(hi-lo>=8?2:1);
- const all=d.length>=s.sets&&d.every(x=>x>=s.reps),mn=Math.min(...d),fail=Math.max(...fs)>=10;
- const t=fail&&mn<lo?'bajar':f>=9?'mantener':f<=4?'peso':f<=6?'reps':all?'serie':'completar';
- const n={sets:s.sets,reps:s.reps,v:s.v,kg:s.kg||0};
- const step=k=>{
-  if(k=='reps'){if(n.reps<hi){n.reps=Math.min(hi,Math.max(n.reps+inc,mn));return k}return step('serie')}
-  if(k=='serie'){if(n.sets<ex.mx){n.sets++;return k}return n.reps<hi?step('reps'):step('peso')}
-  if(k=='peso'){if(ex.w){n.kg=+(n.kg+2.5).toFixed(1);n.reps=lo;return k}if(n.v<ex.lad.length-1){n.v++;n.reps=lo;return 'variante'}if(n.reps<hi){n.reps=Math.min(hi,n.reps+inc);return 'reps'}return 'max'}
-  if(k=='bajar'){if(n.kg>0)n.kg=Math.max(0,+(n.kg-2.5).toFixed(1));else if(n.reps>lo)n.reps=lo;else if(n.sets>2)n.sets--;else if(n.v>0)n.v--;return k}
-  return k};
- const k=step(t);
- const W={
-  peso:`Fatiga media ${f}: te sobraban 6 o más repeticiones. Con tanta reserva el estímulo se queda corto, así que hay que subir la carga.`,
-  reps:`Fatiga media ${f}: aún te quedaban 4–5 repeticiones. Suma repeticiones para acercarte a la zona efectiva, de 1 a 3 en reserva.`,
-  serie:`Fatiga media ${f} y objetivo completo: estás en la zona efectiva. El siguiente paso para crecer es más volumen semanal.`,
-  completar:`Fatiga media ${f}: buena intensidad, pero no completaste todas las repeticiones objetivo. Repite esta prescripción hasta completarla.`,
-  mantener:`Fatiga media ${f}: muy cerca del fallo. Consolida esta carga antes de subir.`,
-  bajar:`Llegaste al fallo sin alcanzar el mínimo del rango. Baja un escalón para entrenar con buena técnica.`};
- const N={reps:'Ya tienes el máximo de series, así que toca sumar repeticiones.',serie:'Ya estás en el tope de repeticiones, así que toca añadir una serie.',peso:'Ya tienes el máximo de series y repeticiones: añade peso.',variante:'Ya tienes el máximo de series y repeticiones, y este ejercicio no se lastra: pasa a la siguiente variante.',max:'Dominas la última variante con el rango completo: usa una mochila con peso o un tempo más lento.'};
- const T={peso:`Añade ${num((n.kg-(s.kg||0)).toFixed(1).replace('.0',''))} kg`,variante:'Sube de variante',reps:'Añade repeticiones',serie:'Añade una serie',completar:'Repite y completa',mantener:'Mantén la prescripción',bajar:'Reduce un poco',max:'Máximo alcanzado'};
- const RF={peso:['las','ref'],variante:['kot','las'],reps:['s21','ref'],serie:['vol','ref'],completar:['s21'],mantener:['ref','zou'],bajar:['zou','bel'],max:['kot']};
- const alt=k=='peso'&&s.v<ex.lad.length-1?{sets:s.sets,reps:lo,v:s.v+1,kg:s.kg||0}:null;
- return {k,f,t:T[k],why:W[t]+(k!=t&&N[k]?' '+N[k]:''),refs:RF[k]||[],n,alt};
+// ===== Algoritmo de progresión basado en evidencia =====
+// 1) Repeticiones en reserva (RIR) a partir de tu calificación 1–10 (Zourdos et al., 2016; Helms et al., 2016).
+//    Calificaciones de 1–4 son poco precisas (Halperin et al., 2022): se cuentan como "6 o más en reserva".
+// 2) Capacidad fresca estimada = repeticiones hechas + RIR, corregida por la caída esperada entre series
+//    según el descanso (Willardson, 2006). Las series más cerca del fallo pesan más porque se estiman mejor.
+// 3) Objetivo = capacidad − RIR objetivo (2 en ejercicios principales, 1 en accesorios; Refalo et al., 2023;
+//    Robinson et al., 2024), subiendo como máximo un 10 % o 1 repetición por sesión (ACSM, 2009).
+// 4) Regla "2 por 2" (NSCA): solo se sube carga o variante si superas el tope del rango dos sesiones seguidas.
+//    El nuevo objetivo con peso se calcula con la ecuación de Epley (LeSuer et al., 1997) y la fracción del
+//    peso corporal que mueve cada ejercicio (Ebben et al., 2011 para flexiones).
+// 5) Se añade una serie solo si el rendimiento entre series es estable, la fatiga media es ≤ 8, no se añadió
+//    otra en 14 días y el músculo no pasa de 20 series semanales (Schoenfeld et al., 2017; Baz-Valle et al., 2022).
+// 6) Si tu capacidad cae más de un 10 % con esfuerzo alto, la app frena y sugiere descarga (Bell et al., 2023).
+const BWF={pA1:.70,pA3:.64,pA4:.50,qA1:.95,qA2:.95,qA3:.60,lA1:.85,lA3:.60,lA5:1,pB1:.64,pB3:.64,pB4:.50,qB1:.95,qB2:.95,qB4:.06,lB1:.85,lB2:.85,lB4:.90,lB5:.80};
+const INC={qB4:1};
+const bodyW=()=>{const m=[...BASE,...S.meds].sort((a,b)=>a.f<b.f?-1:1);return m[m.length-1].p};
+const DR=ex=>ex.rest>=150?.06:ex.rest>=90?.10:.15;   // caída esperada por serie según el descanso
+const TR=ex=>ex.rest>=120?2:1;                       // RIR objetivo
+const rirOf=f=>f>=5?10-f:6;
+const capSet=(ex,r,f)=>ex.u=='s'?r*(1+.1*rirOf(f)):r+rirOf(f);
+const fatsOf=l=>l.fats||l.sets.map(()=>l.fat);
+function est(ex,l){const fs=fatsOf(l),dr=DR(ex);let sw=0,sc=0;l.sets.forEach((r,i)=>{const w=1/(1+rirOf(fs[i])),c=capSet(ex,r,fs[i])/Math.pow(1-dr,i);sw+=w;sc+=w*c});return sw?sc/sw:0}
+function tgt(ex,cap,sets){const mid=cap*Math.pow(1-DR(ex),(sets-1)/2);return ex.u=='s'?Math.max(5,Math.round(mid/(1+.1*TR(ex))/5)*5):Math.max(1,Math.round(mid-TR(ex)))}
+const loadW=(ex,kg)=>(BWF[ex.id]||.7)*bodyW()+(kg||0);
+function capAtLoad(ex,cap,W0,W1){return ex.u=='s'?cap*W0/W1:Math.max(1,30*(W0*(1+cap/30)/W1-1))}
+const prevOf=l=>{const ls=logsOf(l.ex).filter(x=>x.ts<l.ts);return ls[ls.length-1]||null};
+const daysSince=d=>d?Math.round((parseD(today())-parseD(d))/864e5):999;
+const r0=v=>Math.round(v);
+function decide(ex,s,log,prev){
+ const [lo,hi]=ex.r,u=ex.u=='s'?' s':' reps',fs=fatsOf(log),avg=fs.reduce((a,b)=>a+b,0)/fs.length;
+ const cap=est(ex,log),ideal=tgt(ex,cap,s.sets),old=s.reps,calib=!logsOf(ex.id).some(x=>x.ts<log.ts),up=calib?99:ex.u=='s'?5:Math.max(2,Math.ceil(old*.1)),tr=TR(ex);
+ const drop=log.sets.length>1&&log.sets[0]?1-log.sets[log.sets.length-1]/log.sets[0]:0;
+ const n={sets:s.sets,reps:old,v:s.v,kg:s.kg||0,sa:s.sa||null};
+ const pCap=prev&&prev.st.v==s.v&&(prev.st.kg||0)==(s.kg||0)?est(ex,prev):null;
+ const inc=INC[ex.id]||2.5,W=loadW(ex,s.kg);
+ let k,msg;
+ const base=(calib?'Primera sesión: calibro tu objetivo con lo que rendiste. ':'')+`Estimo que puedes hacer unas ${r0(cap)}${u} en una serie fresca (hiciste ${log.sets.join('/')} con fatiga ${fs.join('/')}). Para terminar a ~${tr} en reserva, tu objetivo ideal es ${ideal}${u} por serie.`;
+ if(pCap&&cap<pCap*.9&&avg>=8.5){
+  k='fatiga';n.reps=Math.max(1,Math.min(old,ideal));
+  msg=`Tu capacidad estimada bajó de ~${r0(pCap)} a ~${r0(cap)}${u} (−${r0((1-cap/pCap)*100)} %) con esfuerzo alto: señal de fatiga acumulada. Mantengo o bajo un poco; duerme bien y, si vuelve a pasar, haz una semana de descarga.`;
+ }else if(ideal<lo){
+  if(n.kg>0){n.kg=Math.max(0,+(n.kg-inc).toFixed(1));n.reps=Math.min(hi,Math.max(lo,tgt(ex,capAtLoad(ex,cap,W,loadW(ex,n.kg)),s.sets)));k='bajar';msg=`Tu objetivo ideal quedó por debajo del rango (${lo}–${hi}). Quito ${num(inc)} kg; con la ecuación de Epley estimo que harás ${n.reps}${u}.`}
+  else if(ideal<lo-1&&n.v>0){n.v--;n.reps=lo;k='bajarv';msg=`Tu objetivo ideal (${ideal}${u}) quedó claramente por debajo del rango. Baja a ${ex.lad[n.v]} para entrenar con buena técnica en el rango efectivo.`}
+  else{n.reps=Math.max(1,ideal);k='ajustar';msg=`Aún estás por debajo del rango (${lo}–${hi}). Trabaja a ${n.reps}${u}; irás subiendo sesión a sesión.`}
+ }else if(ideal>hi){
+  const pe=pCap!=null&&tgt(ex,pCap,prev.st.sets)>hi;
+  if(pe){
+   if(ex.w){n.kg=+(n.kg+inc).toFixed(1);const c2=capAtLoad(ex,cap,W,loadW(ex,n.kg));n.reps=Math.min(hi,Math.max(lo,tgt(ex,c2,s.sets)));k='peso';
+    msg=`Superaste el tope del rango (${hi}) dos sesiones seguidas: regla "2 por 2". Añade ${num(inc)} kg (un ${r0(inc/W*100)} % más de carga, dentro del 2–10 % recomendado). Con la ecuación de Epley estimo que harás ${n.reps}${u}.`}
+   else if(n.v<ex.lad.length-1){n.v++;n.reps=lo;k='variante';msg=`Superaste el tope del rango (${hi}) dos sesiones seguidas: regla "2 por 2". Pasa a ${ex.lad[n.v]}. Empieza en ${lo}${u}; la app recalibra con tu primera sesión.`}
+   else{n.reps=hi;k='max';msg=`Dominas la última variante por encima del rango. Usa un tempo más lento (3–4 s al bajar) o añade peso con una mochila.`}
+  }else{n.reps=Math.min(hi,old+up);k='confirmar';msg=`Tu objetivo ideal supera el tope del rango (${hi}). Regla "2 por 2": si lo vuelves a superar la próxima sesión, subo la dificultad. Mientras tanto, objetivo ${n.reps}${u}.`}
+ }else{
+  n.reps=Math.min(ideal,old+up);
+  const wk=Object.values(EX).filter(x=>x.m==ex.m).reduce((a,x)=>a+st(x).sets,0);
+  if(n.sets<ex.mx&&avg<=8&&drop<=.2&&daysSince(s.sa)>=14&&wk<20&&ideal>=old&&prev){
+   n.sets++;n.sa=today();n.reps=old;k='serie';
+   msg=`Rendimiento estable entre series (caída del ${r0(Math.max(0,drop)*100)} %) y fatiga media de ${num(avg.toFixed(1))}: toleras más volumen. Añado una serie y mantengo ${old}${u}. ${ex.m} quedará en ${wk+1} series semanales (máximo 20).`}
+  else if(n.reps>old){k='reps';msg=ideal>old+up?`Te da para ${ideal}${u}, pero subo de forma gradual: +${n.reps-old} (máximo +2 repeticiones o +10 % por sesión: doble progresión, ACSM 2009).`:`Sube a ${n.reps}${u}.`}
+  else if(n.reps<old){k='ajustar';msg=`Bajo a ${n.reps}${u} para que las últimas series no lleguen al fallo antes de tiempo.`}
+  else{k='mantener';msg=`Tu objetivo actual ya te deja a ~${tr} en reserva. Mantenlo y consolida.`}
+ }
+ const T={peso:`Añade ${num(inc)} kg`,variante:'Sube de variante',reps:`Sube a ${n.reps}${u}`,serie:'Añade una serie',confirmar:'Confirma una sesión más',mantener:'Mantén el objetivo',ajustar:`Ajusta a ${n.reps}${u}`,bajar:`Quita ${num(inc)} kg`,bajarv:'Baja de variante',fatiga:'Frena: fatiga acumulada',max:'Máximo alcanzado'};
+ const RF={peso:['nsca','epl','acsm'],variante:['nsca','kot'],reps:['zou','acsm','ref'],serie:['vol','baz'],confirmar:['nsca'],mantener:['zou','ref'],ajustar:['zou','hal'],bajar:['epl','zou'],bajarv:['zou'],fatiga:['bel'],max:['kot']};
+ const alt=k=='peso'&&s.v<ex.lad.length-1?{sets:s.sets,reps:lo,v:s.v+1,kg:s.kg||0,sa:s.sa||null}:null;
+ return {k,cap,ideal,t:T[k],why:base+' '+msg,refs:RF[k]||[],n,alt};
 }
-// Indicación serie a serie
+// Indicación serie a serie: capacidad de esta serie − caída esperada por el descanso − RIR objetivo
 function setTip(e,s,i,r,f){
- const last=i>=s.sets-1,u=e.u=='s'?' s':' reps',inc=e.u=='s'?5:2;
- if(f<=4)return {t:`Te sobró mucho.${last?'':` Siguiente serie: intenta ${r+inc}${u}.`}`,n:r+inc};
- if(f<=6)return {t:`Aún te quedaban 4–5.${last?'':` Siguiente serie: ${r+(e.u=='s'?5:1)}${u}.`}`,n:r+(e.u=='s'?5:1)};
- if(f<=8)return {t:r>=s.reps?'Zona efectiva. ¡Así se crece!':'Buena intensidad; intenta llegar al objetivo.',n:Math.max(r,s.reps)};
- if(f==9)return {t:'Muy cerca del fallo. Mantén las repeticiones.',n:r};
- return {t:r<s.reps?`Fallo antes del objetivo.${last?'':` Descansa completo y apunta a ${Math.max(1,r-1)}${u}.`}`:'Al fallo. Descansa el tiempo completo.',n:r<s.reps?Math.max(1,r-1):r};
+ const last=i>=s.sets-1,u=e.u=='s'?' s':' reps',rir=rirOf(f),tr=i+1==s.sets-1?Math.max(1,TR(e)-1):TR(e),dr=DR(e);
+ const c=capSet(e,r,f)*(1-dr),nx=e.u=='s'?Math.max(5,Math.round(c/(1+.1*tr)/5)*5):Math.max(1,Math.round(c-tr));
+ const sig=last?'':` Siguiente serie: ${nx}${u}.`;
+ const t=f<=4?`Te sobraban 6 o más (lejos del fallo la estimación es menos precisa).${sig}`
+  :f<=8?`Te sobraban ${rir}: podías unas ${Math.round(capSet(e,r,f))}${u}.${sig}`
+  :f==9?`Te sobraba 1.${sig}`
+  :`Fallo. Descansa el tiempo completo.${sig}`;
+ return {t,n:nx};
 }
-
 const rxText=(e,s)=>`${s.sets} × ${s.reps}${e.u=='s'?' s':' reps'}${e.x?' '+e.x:''}`;
 function exCard(e){
  const s=st(e),[lo,hi]=e.r,dr=draft[e.id],ls=logsOf(e.id),last=ls[ls.length-1],tl=todayLog(e.id);
@@ -361,7 +411,7 @@ function exCard(e){
  const tools=`${e.lad.length>1?`<details class="var"><summary>Cambiar variante (${s.v+1} de ${e.lad.length}) ▾</summary><div class="lad">${e.lad.map((n,i)=>`<button data-a="var" data-ex="${e.id}" data-v="${i}" class="${i==s.v?'on':''}">${i+1}. ${esc(n)}</button>`).join('')}</div></details>`:''}
   ${e.w?`<div class="kg">Peso extra <button data-a="kg" data-ex="${e.id}" data-v="-2.5" aria-label="Quitar 2,5 kg">−</button><b>${num(s.kg||0)} kg</b><button data-a="kg" data-ex="${e.id}" data-v="2.5" aria-label="Añadir 2,5 kg">+</button></div>`:''}`;
  let body;
- if(pend&&!dr){body=sugBox(e,decide(e,pend.st,pend),pend,ls)}
+ if(pend&&!dr){body=sugBox(e,decide(e,pend.st,pend,prevOf(pend)),pend,ls)}
  else if(tl&&!dr){body=`<div class="sug"><h4>Completado hoy ✓</h4><p>${tl.sets.map((r,i)=>`${r}${tl.fats?` (F${tl.fats[i]})`:''}`).join(' · ')}</p><div class="row"><button class="btn" data-a="next" data-ex="${e.id}">Siguiente ejercicio →</button><button class="ghost" data-a="again" data-ex="${e.id}">Registrar otra vez</button></div></div>`}
  else{
   const d=dr||{done:[]},i=d.done.length,cur=d.cur??s.reps;
@@ -482,10 +532,16 @@ function chart(sel,pts,k,goal){
 function renderCie(){
  const segs=[['como','Cómo decide'],['est','Estudios']];
  let h=`<section class="hero"><div style="flex:1"><h2>La ciencia</h2><p>Por qué la app te pide lo que te pide.</p></div></section><div class="seg">${segs.map(([k,n])=>`<button data-a="cie" data-v="${k}" class="${cieTab==k?'on':''}">${n}</button>`).join('')}</div>`;
- if(cieTab=='como')h+=`<div class="card"><h3>Serie a serie</h3><p>Al terminar cada serie la calificas del 1 al 10 (escala de repeticiones en reserva, Zourdos et al., 2016). La app te da una indicación para la siguiente serie y arranca el descanso.</p>
-  <h3 style="font-size:22px">Al terminar el ejercicio</h3><p>Promedia la fatiga de tus series y decide:</p>
-  <div class="bars">${[[1,4,'Añadir peso o subir de variante','Te sobraban 6 o más'],[5,6,'Añadir repeticiones','Te sobraban 4–5'],[7,8,'Añadir una serie, si completaste todo','Zona efectiva: te sobraban 2–3'],[9,9,'Mantener','Te sobraba 1'],[10,10,'Reducir, si fallaste antes del mínimo','Fallo']].map(([a,b,t,d])=>`<div class="rule"><b class="n" style="background:${FC(b)}">${a==b?a:a+'–'+b}</b><span><b>${t}</b><br><span class="muted">${d}</span></span></div>`).join('')}</div>
-  <p class="muted">Encadenamiento: si ya estás en el tope de repeticiones, añade una serie; con el máximo de series, añade peso o pasa a la siguiente variante. Así nunca te estancas.</p></div>`;
+ if(cieTab=='como')h+=`<div class="card"><h3>Tu calificación se convierte en repeticiones en reserva</h3>
+  <div class="bars">${[[1,4,'6 o más en reserva','Lejos del fallo la estimación es imprecisa, así que cuenta poco'],[5,6,'4–5 en reserva','Aún lejos de la zona efectiva'],[7,8,'2–3 en reserva','Zona efectiva para crecer'],[9,9,'1 en reserva','Muy cerca del fallo'],[10,10,'0 en reserva','Fallo']].map(([a,b,t,d])=>`<div class="rule"><b class="n" style="background:${FC(b)}">${a==b?a:a+'–'+b}</b><span><b>${t}</b><br><span class="muted">${d}</span></span></div>`).join('')}</div>
+  <p class="muted">Escala RIR de Zourdos et al., 2016; precisión según Halperin et al., 2022.</p></div>
+ <div class="card"><h3>Los 5 pasos del algoritmo</h3>
+  ${[['Estima tu capacidad','Repeticiones hechas + las que te sobraban = lo que podías hacer. Se corrige por el cansancio que dejan las series anteriores según tu descanso (Willardson, 2006). Las series cerca del fallo pesan más porque se estiman mejor.'],
+     ['Calcula tu objetivo ideal','Capacidad menos 2 en reserva en los ejercicios principales y 1 en los accesorios: la zona con más hipertrofia (Refalo et al., 2023; Robinson et al., 2024).'],
+     ['Sube de forma realista','La primera sesión calibra tu objetivo directamente. Después sube como máximo +2 repeticiones o +10 % por sesión (+5 s en isométricos) y +2,5 kg de peso (ACSM, 2009). Si tu objetivo ideal baja, el ajuste se hace de inmediato.'],
+     ['Sube carga o variante con la regla 2 por 2','Solo si superas el tope del rango dos sesiones seguidas (NSCA). Las repeticiones con el peso nuevo salen de la ecuación de Epley y de la fracción de tu peso que mueve cada ejercicio (Ebben et al., 2011).'],
+     ['Añade volumen con cuidado','Una serie más solo si rindes estable entre series, la fatiga media es de 8 o menos, han pasado 14 días desde la última y el músculo no pasa de 20 series semanales (Schoenfeld et al., 2017; Baz-Valle et al., 2022). Si tu capacidad cae más de un 10 % con esfuerzo alto, la app frena (Bell et al., 2023).']].map(([t,d],i)=>`<div class="rule"><b class="n" style="background:var(--grad)">${i+1}</b><span><b>${t}</b><br><span class="muted">${d}</span></span></div>`).join('')}
+  <p class="muted">Tu primera sesión de cada ejercicio sirve de calibración: desde ahí todo se ajusta a lo que realmente rindes.</p></div>`;
  else h+=`<div class="sets" style="margin-top:10px">${Object.values(R).map(r=>`<div class="ref"><b>${esc(r.a)}</b>${r.u?` · ${esc(r.u)}`:''} · <i>${esc(r.j)}</i><p>${esc(r.d)}</p><p class="use">En la app: ${esc(r.app)}</p></div>`).join('')}</div><p class="muted" style="margin-top:12px">Guía general, no consejo médico. Si tienes dolor, una lesión o alguna condición de salud, consulta a un profesional.</p>`;
  $('#view').innerHTML=h;
 }
@@ -520,7 +576,7 @@ document.addEventListener('click',ev=>{
   if(d.done.length>=s.sets){finish(e)}else{chime(f>=7&&f<=8?880:700,.12);startTimer(e)}
   render();return}
  if(a=='apply'||a=='alt'||a=='skip'){
-  const ls=logsOf(id),l=ls[ls.length-1];if(!l)return;const d=decide(e,l.st,l);
+  const ls=logsOf(id),l=ls[ls.length-1];if(!l)return;const d=decide(e,l.st,l,prevOf(l));
   if(a!='skip'){S.prog[id]=a=='alt'?d.alt:d.n;put('prog',{kind:'prog',s:S.prog});confetti(30)}
   l.res=a;put(l.id,l);render();return}
 });
