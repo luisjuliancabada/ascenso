@@ -90,6 +90,22 @@ details.var summary::-webkit-details-marker{display:none}
 .step button{width:44px;background:var(--soft);font-weight:800;font-size:20px}
 .step input{width:72px;text-align:center;font-family:Unbounded;font-size:22px;border:1px solid var(--line);border-radius:14px;padding:6px;background:var(--bg)}
 .ask{font-weight:700;margin:0}
+.rango{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;background:var(--soft);border-radius:16px;padding:10px 14px}
+.rango span{font-size:13px;color:var(--mute);font-weight:600;width:100%}
+.rango b{font-family:Unbounded;font-size:26px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.rango small{color:var(--mute);font-size:14px}
+input.reps{width:120px;text-align:center;font-family:Unbounded;font-size:28px;border:2px solid var(--line);border-radius:16px;padding:6px;background:var(--bg);min-height:56px}
+input.reps:focus{border-color:var(--sky)}
+.modal{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:rgba(5,15,38,.55);backdrop-filter:blur(6px)}
+.modal[hidden]{display:none}
+.mbox{width:min(480px,100%);background:var(--card);border-radius:28px;padding:22px;display:grid;gap:14px;box-shadow:0 30px 60px rgba(0,0,0,.35);border:2px solid transparent;background-image:linear-gradient(var(--card),var(--card)),var(--grad);background-origin:border-box;background-clip:padding-box,border-box}
+.mbox h3{font-size:24px}
+.mbox .done-r{font-family:Unbounded;font-size:40px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1}
+.mfat{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.mfat button{font-family:Unbounded;font-size:20px;color:#fff;border-radius:16px;min-height:60px;box-shadow:0 5px 0 rgba(0,0,0,.2)}
+.mfat button:active{transform:translateY(4px);box-shadow:none}
+.mlbl{font-size:15px;color:var(--mute);min-height:22px;text-align:center;font-weight:600}
+@media(prefers-reduced-motion:no-preference){.mbox{animation:pop .22s cubic-bezier(.2,1.4,.4,1)}}
 .fat{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
 .fat button{font-family:Unbounded;font-size:15px;color:#fff;padding:0;border-radius:12px;min-height:48px;box-shadow:0 4px 0 rgba(0,0,0,.18)}
 .fat button:active{transform:translateY(3px);box-shadow:none}
@@ -162,6 +178,15 @@ form.med input{font-size:16px;padding:10px;border:1px solid var(--line);border-r
  <span class="pill" id="sync">Cargando…</span>
 </div></header>
 <main><div class="wrap" id="view"></div></main>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mt">
+ <div class="mbox">
+  <div class="row" style="justify-content:space-between"><span class="chip" id="mex"></span><button class="link" data-a="mclose">Cancelar</button></div>
+  <div><h3 id="mt">¿Qué tan dura fue la serie?</h3></div>
+  <div class="row"><span class="done-r" id="mr"></span><span class="muted" id="mru"></span></div>
+  <div class="mfat" id="mfat"></div>
+  <div class="mlbl" id="mlbl">1 = muy fácil · 7–8 = zona efectiva · 10 = fallo</div>
+ </div>
+</div>
 <nav class="tabs" id="tabs">
  <a href="#hoy" data-v="hoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 9v6M7 6v12M17 6v12M21 9v6M7 12h10"/></svg>Hoy</a>
  <a href="#semana" data-v="semana"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Semana</a>
@@ -342,10 +367,12 @@ function exCard(e){
   const d=dr||{done:[]},i=d.done.length,cur=d.cur??s.reps;
   const rows=Array.from({length:s.sets},(_,k)=>{
    if(k<i){const x=d.done[k];return `<div class="set done"><div class="hd"><span class="sn">${k+1}</span><b>${x.r}${e.u=='s'?' s':' reps'}</b><span class="fb" style="background:${FC(x.f)}">${x.f} · ${FL(x.f)}</span></div><p class="tip">${esc(x.tip)}</p></div>`}
-   if(k==i)return `<div class="set act"><div class="hd"><span class="sn">${k+1}</span><div class="step"><button data-a="rm" data-ex="${e.id}" aria-label="Menos">−</button><input id="r-${e.id}" data-ex="${e.id}" type="number" inputmode="numeric" min="0" value="${cur}" aria-label="Repeticiones hechas"><button data-a="rp" data-ex="${e.id}" aria-label="Más">+</button></div><span class="muted">${e.u=='s'?'segundos':'reps'} · objetivo ${s.reps}</span></div>
-    <p class="ask">Terminaste la serie ${k+1}: ¿qué tan dura fue?</p>
-    <div class="fat" role="group" aria-label="Fatiga de la serie">${Array.from({length:10},(_,j)=>`<button data-a="fat" data-ex="${e.id}" data-v="${j+1}" style="background:${FC(j+1)}" aria-label="Fatiga ${j+1}, ${FL(j+1)}">${j+1}</button>`).join('')}</div>
-    <div class="scale"><span>1 muy fácil</span><span>7–8 zona efectiva</span><span>10 fallo</span></div></div>`;
+   if(k==i)return `<div class="set act"><div class="hd"><span class="sn">${k+1}</span><b>Serie ${k+1}</b></div>
+    <div class="rango"><span>Rango recomendado</span><b>${lo}–${hi}${e.u=='s'?' s':' reps'}</b><small>Objetivo de hoy: ${cur}${e.u=='s'?' s':''}</small></div>
+    <label class="ask" for="r-${e.id}">¿Cuántas ${e.u=='s'?'segundos aguantaste':'repeticiones hiciste'}?</label>
+    <div class="row"><input class="reps" id="r-${e.id}" data-ex="${e.id}" type="number" inputmode="numeric" min="0" placeholder="${cur}" value="${esc(d.typed??'')}" aria-label="Repeticiones hechas en la serie ${k+1}">
+    <button class="btn" data-a="done" data-ex="${e.id}">Serie hecha ✓</button></div>
+    <p class="tip" id="err-${e.id}"></p></div>`;
    return `<div class="set pend"><div class="hd"><span class="sn">${k+1}</span><span>Objetivo ${s.reps}${e.u=='s'?' s':' reps'}</span></div></div>`}).join('');
   const tm=timer&&timer.ex==e.id;
   body=`${tm?`<div class="tmr"><b id="tt">${mmss(Math.max(0,Math.ceil((timer.end-Date.now())/1000)))}</b><div><div class="tbar"><i id="tb" style="width:${Math.max(0,(timer.end-Date.now())/(timer.len*10))}%"></i></div><small>Descanso · la serie ${i+1} te espera</small></div><button data-a="skipt">Saltar</button></div>`:''}
@@ -475,14 +502,20 @@ document.addEventListener('click',ev=>{
  if(a=='pro'){proTab=b.dataset.v;render();return}
  if(a=='cie'){cieTab=b.dataset.v;render();return}
  if(a=='skipt'){stopTimer();render();return}
- if(a=='rm'||a=='rp'){const inp=$('#r-'+id);const d=draft[id]=draft[id]||{done:[]};d.cur=Math.max(0,(+inp.value||0)+(a=='rp'?1:-1));inp.value=d.cur;return}
+ if(a=='done'){
+  const inp=$('#r-'+id),v=inp.value.trim();
+  if(v===''||isNaN(+v)||+v<0){$('#err-'+id).textContent=`Escribe cuántas ${e.u=='s'?'segundos aguantaste':'repeticiones hiciste'} para continuar.`;inp.focus();return}
+  try{actx=actx||new AudioContext()}catch(x){}
+  openModal(e,Math.round(+v));return}
+ if(a=='mclose'){closeModal();return}
  if(a=='var'){S.prog[id]={...st(e),v:+b.dataset.v,reps:e.r[0]};put('prog',{kind:'prog',s:S.prog});render();return}
  if(a=='kg'){const s={...st(e)};s.kg=Math.max(0,+((s.kg||0)+ +b.dataset.v).toFixed(1));S.prog[id]=s;put('prog',{kind:'prog',s:S.prog});render();return}
  if(a=='again'){draft[id]={done:[]};render();return}
  if(a=='undo'){const d=draft[id];if(d&&d.done.length){const x=d.done.pop();d.cur=x.r}stopTimer();render();return}
  if(a=='fat'){
-  const s=st(e),d=draft[id]=draft[id]||{done:[]},r=Math.max(0,+$('#r-'+id).value||0),f=+b.dataset.v,tp=setTip(e,s,d.done.length,r,f);
-  d.done.push({r,f,tip:tp.t});d.cur=tp.n;
+  if(!pendSet||pendSet.ex!=id)return;
+  const s=st(e),d=draft[id]=draft[id]||{done:[]},r=pendSet.r,f=+b.dataset.v,tp=setTip(e,s,d.done.length,r,f);
+  closeModal();d.done.push({r,f,tip:tp.t});d.cur=tp.n;delete d.typed;
   try{navigator.vibrate&&navigator.vibrate(40)}catch(x){}
   if(d.done.length>=s.sets){finish(e)}else{chime(f>=7&&f<=8?880:700,.12);startTimer(e)}
   render();return}
@@ -491,11 +524,24 @@ document.addEventListener('click',ev=>{
   if(a!='skip'){S.prog[id]=a=='alt'?d.alt:d.n;put('prog',{kind:'prog',s:S.prog});confetti(30)}
   l.res=a;put(l.id,l);render();return}
 });
+let pendSet=null,lastFocus=null;
+function openModal(e,r){
+ const d=draft[e.id]||{done:[]},n=d.done.length+1;pendSet={ex:e.id,r};lastFocus=document.activeElement;
+ $('#mex').textContent=e.lad[st(e).v];$('#mt').textContent=`¿Qué tan dura fue la serie ${n}?`;
+ $('#mr').textContent=r;$('#mru').textContent=e.u=='s'?'segundos':'repeticiones';
+ $('#mfat').innerHTML=Array.from({length:10},(_,j)=>`<button data-a="fat" data-ex="${e.id}" data-v="${j+1}" style="background:${FC(j+1)}" aria-label="${j+1}: ${FL(j+1)}">${j+1}</button>`).join('');
+ $('#mlbl').textContent='1 = muy fácil · 7–8 = zona efectiva · 10 = fallo';
+ $('#modal').hidden=false;$('#mfat button').focus();
+}
+function closeModal(){pendSet=null;$('#modal').hidden=true;try{lastFocus?.focus()}catch(x){}}
+document.addEventListener('keydown',ev=>{if(ev.key=='Escape'&&!$('#modal').hidden)closeModal();if(ev.key=='Enter'&&ev.target.classList?.contains('reps')){ev.preventDefault();document.querySelector(`[data-a=done][data-ex="${ev.target.dataset.ex}"]`)?.click()}});
+document.addEventListener('pointerover',ev=>{const b=ev.target.closest('#mfat button');if(b)$('#mlbl').textContent=`${b.dataset.v} · ${FL(+b.dataset.v)}`});
+$('#modal').addEventListener('click',ev=>{if(ev.target.id=='modal')closeModal()});
 function startTimer(e){stopTimer();try{actx=actx||new AudioContext()}catch(x){}timer={ex:e.id,len:e.rest,end:Date.now()+e.rest*1000};timer.int=setInterval(tick,250)}
 function stopTimer(){if(timer){clearInterval(timer.int);timer=null}}
 function tick(){if(!timer)return;const ms=timer.end-Date.now(),left=Math.max(0,Math.ceil(ms/1000)),t=$('#tt'),bar=$('#tb');if(t)t.textContent=mmss(left);if(bar)bar.style.width=Math.max(0,ms/(timer.len*10))+'%';
  if(ms<=0){stopTimer();chime(880,.5);setTimeout(()=>chime(1175,.5),250);try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}render()}}
-document.addEventListener('input',ev=>{const t=ev.target;if(t.id?.startsWith('r-')){const d=draft[t.dataset.ex]=draft[t.dataset.ex]||{done:[]};d.cur=+t.value||0}});
+document.addEventListener('input',ev=>{const t=ev.target;if(t.id?.startsWith('r-')){const d=draft[t.dataset.ex]=draft[t.dataset.ex]||{done:[]};d.typed=t.value;const er=$('#err-'+t.dataset.ex);if(er)er.textContent=''}});
 document.addEventListener('submit',ev=>{if(ev.target.id!='medf')return;ev.preventDefault();
  const m={kind:'med',id:'m'+Date.now(),f:$('#m-f').value,p:+$('#m-p').value,m:+$('#m-m').value,g:+$('#m-g').value};
  S.meds.push(m);put(m.id,m);confetti(30);render()});
